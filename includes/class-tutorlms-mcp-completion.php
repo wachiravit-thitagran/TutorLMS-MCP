@@ -96,12 +96,15 @@ final class Completion {
 			'reset-course-progress',
 			'Reset course progress',
 			'Destructive native Tutor LMS reset of lesson progress, quiz submissions and completion. May remove shared learner reading metadata and trigger add-on cleanup. Not suitable for reopening a course.',
-			array_merge( $mutation, array(
-				'confirm_reset' => array(
-					'type'    => 'boolean',
-					'default' => false,
-				),
-			) ),
+			array_merge(
+				$mutation,
+				array(
+					'confirm_reset' => array(
+						'type'    => 'boolean',
+						'default' => false,
+					),
+				)
+			),
 			array( 'course_id', 'user_id' ),
 			'reset',
 			true
@@ -341,13 +344,19 @@ final class Completion {
 				return self::db_error();
 			}
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Scoped conditional change preserves the original Tutor record byte-for-byte except its type.
-			$changed = $wpdb->update( $wpdb->comments, array( 'comment_type' => self::ARCHIVE_TYPE ), array(
-				'comment_ID'      => $id,
-				'comment_post_ID' => $course,
-				'user_id'         => $user,
-				'comment_type'    => self::ACTIVE_TYPE,
-				'comment_agent'   => self::AGENT,
-			), array( '%s' ), array( '%d', '%d', '%d', '%s', '%s' ) );
+			$changed = $wpdb->update(
+				$wpdb->comments,
+				array( 'comment_type' => self::ARCHIVE_TYPE ),
+				array(
+					'comment_ID'      => $id,
+					'comment_post_ID' => $course,
+					'user_id'         => $user,
+					'comment_type'    => self::ACTIVE_TYPE,
+					'comment_agent'   => self::AGENT,
+				),
+				array( '%s' ),
+				array( '%d', '%d', '%d', '%s', '%s' )
+			);
 			clean_comment_cache( $id );
 			self::refresh_completion( $course, $user );
 			if ( 1 !== $changed ) {
