@@ -19,15 +19,29 @@ final class Completion {
 	private const AGENT        = 'TutorLMSPlugin';
 
 	public static function register(): void {
-		$id = array( 'type' => 'integer', 'minimum' => 1 );
+		$id = array(
+			'type'    => 'integer',
+			'minimum' => 1,
+		);
 		$course = array( 'course_id' => $id );
 		$learner = array_merge( $course, array( 'user_id' => $id ) );
 		$mutation = array_merge(
 			$learner,
 			array(
-				'dry_run'              => array( 'type' => 'boolean', 'default' => true ),
-				'reason'               => array( 'type' => 'string', 'minLength' => 1, 'maxLength' => 500 ),
-				'certificate_reviewed' => array( 'type' => 'boolean', 'default' => false, 'description' => 'Administrator confirms external certificates and pending issuance jobs have been reviewed. This is not an automatic certificate check.' ),
+				'dry_run'              => array(
+					'type'    => 'boolean',
+					'default' => true,
+				),
+				'reason'               => array(
+					'type'      => 'string',
+					'minLength' => 1,
+					'maxLength' => 500,
+				),
+				'certificate_reviewed' => array(
+					'type'        => 'boolean',
+					'default'     => false,
+					'description' => 'Administrator confirms external certificates and pending issuance jobs have been reviewed. This is not an automatic certificate check.',
+				),
 			)
 		);
 
@@ -38,8 +52,17 @@ final class Completion {
 			array_merge(
 				$course,
 				array(
-					'page'     => array( 'type' => 'integer', 'minimum' => 1, 'default' => 1 ),
-					'per_page' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20 ),
+					'page'     => array(
+						'type'    => 'integer',
+						'minimum' => 1,
+						'default' => 1,
+					),
+					'per_page' => array(
+						'type'    => 'integer',
+						'minimum' => 1,
+						'maximum' => 100,
+						'default' => 20,
+					),
 				)
 			),
 			array( 'course_id' ),
@@ -53,8 +76,16 @@ final class Completion {
 			array_merge(
 				$mutation,
 				array(
-					'expected_completion_ids' => array( 'type' => 'array', 'items' => $id, 'uniqueItems' => true ),
-					'require_ineligible'      => array( 'type' => 'boolean', 'default' => false, 'description' => 'Require the existing completion policy filter to deny completion before reopening.' ),
+					'expected_completion_ids' => array(
+						'type'        => 'array',
+						'items'       => $id,
+						'uniqueItems' => true,
+					),
+					'require_ineligible'      => array(
+						'type'        => 'boolean',
+						'default'     => false,
+						'description' => 'Require the existing completion policy filter to deny completion before reopening.',
+					),
 				)
 			),
 			array( 'course_id', 'user_id' ),
@@ -65,7 +96,12 @@ final class Completion {
 			'reset-course-progress',
 			'Reset course progress',
 			'Destructive native Tutor LMS reset of lesson progress, quiz submissions and completion. May remove shared learner reading metadata and trigger add-on cleanup. Not suitable for reopening a course.',
-			array_merge( $mutation, array( 'confirm_reset' => array( 'type' => 'boolean', 'default' => false ) ) ),
+			array_merge( $mutation, array(
+				'confirm_reset' => array(
+					'type'    => 'boolean',
+					'default' => false,
+				),
+			) ),
 			array( 'course_id', 'user_id' ),
 			'reset',
 			true
@@ -85,11 +121,17 @@ final class Completion {
 					'required'             => $required,
 					'additionalProperties' => false,
 				),
-				'output_schema'       => array( 'type' => 'object', 'additionalProperties' => true ),
+				'output_schema'       => array(
+					'type'                 => 'object',
+					'additionalProperties' => true,
+				),
 				'permission_callback' => array( self::class, 'permitted' ),
 				'execute_callback'    => array( self::class, $callback ),
 				'meta'                => array(
-					'mcp'         => array( 'public' => true, 'type' => 'tool' ),
+					'mcp'         => array(
+						'public' => true,
+						'type'   => 'tool',
+					),
 					'annotations' => array(
 						'readonly'      => ! $writes,
 						'destructive'   => $writes,
@@ -117,6 +159,10 @@ final class Completion {
 	/**
 	 * Match the exact predicate used by Tutor's is_completed_course().
 	 * Do not filter comment_approved: Tutor's native check does not.
+	 *
+	 * @param int $course Course ID.
+	 * @param int $user   Learner ID.
+	 * @return array|\WP_Error
 	 */
 	private static function records( int $course, int $user ) {
 		global $wpdb;
@@ -209,7 +255,13 @@ final class Completion {
 			}
 			$learners[] = $state;
 		}
-		return array( 'course_id' => $course, 'page' => $page, 'per_page' => $limit, 'total' => (int) $total, 'learners' => $learners );
+		return array(
+			'course_id' => $course,
+			'page'      => $page,
+			'per_page'  => $limit,
+			'total'     => (int) $total,
+			'learners'  => $learners,
+		);
 	}
 
 	private static function validate_change( array $input, array $state, string $action ) {
@@ -259,7 +311,12 @@ final class Completion {
 			return $allowed;
 		}
 		if ( false !== ( $input['dry_run'] ?? true ) ) {
-			return array( 'dry_run' => true, 'action' => 'reopen', 'would_archive' => $state['completion_ids'], 'before' => $state );
+			return array(
+				'dry_run'       => true,
+				'action'        => 'reopen',
+				'would_archive' => $state['completion_ids'],
+				'before'        => $state,
+			);
 		}
 		$expected = $input['expected_completion_ids'] ?? null;
 		if ( ! is_array( $expected ) ) {
@@ -284,7 +341,13 @@ final class Completion {
 				return self::db_error();
 			}
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Scoped conditional change preserves the original Tutor record byte-for-byte except its type.
-			$changed = $wpdb->update( $wpdb->comments, array( 'comment_type' => self::ARCHIVE_TYPE ), array( 'comment_ID' => $id, 'comment_post_ID' => $course, 'user_id' => $user, 'comment_type' => self::ACTIVE_TYPE, 'comment_agent' => self::AGENT ), array( '%s' ), array( '%d', '%d', '%d', '%s', '%s' ) );
+			$changed = $wpdb->update( $wpdb->comments, array( 'comment_type' => self::ARCHIVE_TYPE ), array(
+				'comment_ID'      => $id,
+				'comment_post_ID' => $course,
+				'user_id'         => $user,
+				'comment_type'    => self::ACTIVE_TYPE,
+				'comment_agent'   => self::AGENT,
+			), array( '%s' ), array( '%d', '%d', '%d', '%s', '%s' ) );
 			clean_comment_cache( $id );
 			self::refresh_completion( $course, $user );
 			if ( 1 !== $changed ) {
@@ -302,7 +365,13 @@ final class Completion {
 		if ( $archived ) {
 			do_action( 'tutorlms_mcp_course_completion_reopened', $course, $user, $archived );
 		}
-		return array( 'dry_run' => false, 'action' => 'reopen', 'archived_ids' => $archived, 'before' => $state, 'after' => $after );
+		return array(
+			'dry_run'      => false,
+			'action'       => 'reopen',
+			'archived_ids' => $archived,
+			'before'       => $state,
+			'after'        => $after,
+		);
 	}
 
 	public static function reset( array $input ) {
@@ -315,7 +384,12 @@ final class Completion {
 			return $allowed;
 		}
 		if ( false !== ( $input['dry_run'] ?? true ) ) {
-			return array( 'dry_run' => true, 'action' => 'reset', 'before' => $state, 'warning' => 'Native Tutor reset deletes lesson progress, quiz submissions, completion and potentially add-on data. This is not reversible by this ability.' );
+			return array(
+				'dry_run' => true,
+				'action'  => 'reset',
+				'before'  => $state,
+				'warning' => 'Native Tutor reset deletes lesson progress, quiz submissions, completion and potentially add-on data. This is not reversible by this ability.',
+			);
 		}
 		if ( true !== ( $input['confirm_reset'] ?? false ) ) {
 			return new \WP_Error( 'tutorlms_mcp_reset_confirmation_required', 'Explicit destructive reset confirmation is required.' );
@@ -338,6 +412,13 @@ final class Completion {
 		if ( $remaining ) {
 			return new \WP_Error( 'tutorlms_mcp_reset_incomplete', 'Native reset returned but completion records remain; inspect the learner state.' );
 		}
-		return array( 'dry_run' => false, 'action' => 'reset', 'native_reset_invoked' => true, 'completion_records_remaining' => 0, 'course_id' => $course, 'user_id' => $user );
+		return array(
+			'dry_run'                      => false,
+			'action'                       => 'reset',
+			'native_reset_invoked'         => true,
+			'completion_records_remaining' => 0,
+			'course_id'                    => $course,
+			'user_id'                      => $user,
+		);
 	}
 }

@@ -162,7 +162,7 @@ jobs:
         env:
           PLUGIN_SOURCE: ${{ runner.temp }}/tutorlms-mcp-empty-plugin
           WORDPRESS_CHANNEL: stable
-          TUTOR_VERSION: '4.1.1'
+          TUTOR_VERSION: '4.2.1'
           MCP_ADAPTER_URL: 'https://github.com/WordPress/mcp-adapter/releases/download/v0.7.0/mcp-adapter.zip'
           ACTIVATE_PLUGIN_SLUG: ''
         run: bash tests/e2e/bootstrap-wordpress.sh
