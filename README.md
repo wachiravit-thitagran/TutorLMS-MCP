@@ -16,6 +16,15 @@ WordPress plugin that exposes Tutor LMS functionality through the WordPress Abil
 - `tutorlms/get-course-structure`
 - `tutorlms/get-student-progress`
 
+### Course completion administration (administrator only)
+
+- `tutorlms/list-course-completions`: paginated learners with native completion records, including those hidden by current eligibility filters.
+- `tutorlms/get-course-completion`: recorded versus effective completion, enrollment, progress and the existing completion policy result.
+- `tutorlms/reopen-course-completion`: defaults to dry run. To apply, submit the same course and learner, `dry_run: false`, the exact `expected_completion_ids` from preview, a reason and `certificate_reviewed: true`. Set `require_ineligible: true` for reconciliation of premature completions under an existing policy. Reopen archives the original Tutor completion comment under `tutorlms_reopened` and retains its hash, metadata and a private audit entry. Enrollment, lesson completion and quiz attempts are untouched.
+- `tutorlms/reset-course-progress`: separate destructive native Tutor reset. Defaults to dry run; execution additionally requires `confirm_reset: true`. It can delete quiz attempts, lesson progress and add-on data, including shared learner reading metadata. Do not use it to reopen a completion. The native reset does not guarantee rollback.
+
+The completion abilities require `manage_options` and permission to edit the specific course. They do not depend on Content Drip. When installed, its `tlcd_course_completion_allowed` filter supplies the policy decision. Integrations can veto writes using `tutorlms_mcp_completion_change_allowed` (allowed, course_id, user_id, action, snapshot), and observe `tutorlms_mcp_course_completion_reopened` (course_id, user_id, archived_ids) for cache invalidation. CertPSU review is a separate administrator responsibility: the acknowledgment is not proof of revocation, nor does this plugin revoke external certificates or cancel issuance jobs. Review those before applying a change.
+
 All abilities are exposed to MCP only via `meta.mcp.public = true`.
 
 ## Installation
@@ -28,7 +37,7 @@ All abilities are exposed to MCP only via `meta.mcp.public = true`.
 
 ## Security
 
-Each ability performs its own WordPress capability check. Read operations currently require a logged-in user with the `read` capability. Future write operations will use stricter Tutor LMS/WordPress capability checks.
+Each ability performs its own WordPress capability check. General read operations require a logged-in user with the `read` capability. Completion administration uses stricter administrator and course edit checks for reads and writes. Mutations require explicit confirmation and a reason.
 
 ## Roadmap
 

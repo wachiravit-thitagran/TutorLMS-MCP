@@ -63,6 +63,21 @@ final class PluginTest extends TestCase {
 		);
 	}
 
+	public function test_completion_abilities_require_course_administrator(): void {
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
+		Functions\when( 'get_post_type' )->justReturn( 'courses' );
+		Functions\when( 'current_user_can' )->alias(
+			static function ( $capability ) {
+				return 'edit_post' === $capability;
+			}
+		);
+		$this->assertFalse( \TutorLMS_MCP\Completion::permitted( array( 'course_id' => 9 ) ) );
+		$this->assertInstanceOf( WP_Error::class, \TutorLMS_MCP\Completion::reopen( array( 'course_id' => 9, 'user_id' => 10 ) ) );
+		Functions\when( 'current_user_can' )->justReturn( true );
+		$this->assertTrue( \TutorLMS_MCP\Completion::permitted( array( 'course_id' => 9 ) ) );
+		$this->assertFalse( \TutorLMS_MCP\Completion::permitted( array( 'course_id' => 0 ) ) );
+	}
+
 	public function test_singleton_returns_same_instance(): void {
 		$this->assertSame( Plugin::instance(), Plugin::instance() );
 	}
@@ -101,16 +116,21 @@ final class PluginTest extends TestCase {
 				'tutorlms/get-course',
 				'tutorlms/get-course-structure',
 				'tutorlms/get-student-progress',
+				'tutorlms/list-course-completions',
+				'tutorlms/get-course-completion',
+				'tutorlms/reopen-course-completion',
+				'tutorlms/reset-course-progress',
 			),
 			array_keys( $abilities )
 		);
 
-		foreach ( $abilities as $args ) {
+		foreach ( $abilities as $name => $args ) {
+			$writes = in_array( $name, array( 'tutorlms/reopen-course-completion', 'tutorlms/reset-course-progress' ), true );
 			$this->assertTrue( $args['meta']['mcp']['public'] );
 			$this->assertSame( 'tool', $args['meta']['mcp']['type'] );
-			$this->assertTrue( $args['meta']['annotations']['readonly'] );
-			$this->assertFalse( $args['meta']['annotations']['destructive'] );
-			$this->assertTrue( $args['meta']['annotations']['idempotent'] );
+			$this->assertSame( ! $writes, $args['meta']['annotations']['readonly'] );
+			$this->assertSame( $writes, $args['meta']['annotations']['destructive'] );
+			$this->assertSame( ! $writes, $args['meta']['annotations']['idempotent'] );
 			$this->assertFalse( $args['meta']['annotations']['openWorldHint'] );
 			$this->assertIsCallable( $args['execute_callback'] );
 			$this->assertIsCallable( $args['permission_callback'] );

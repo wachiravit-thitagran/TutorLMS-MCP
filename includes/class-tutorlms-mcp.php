@@ -6,6 +6,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+require_once __DIR__ . '/class-tutorlms-mcp-completion.php';
+
 final class Plugin {
 
 	private static $instance = null;
@@ -67,6 +69,7 @@ final class Plugin {
 		$this->register_get_course();
 		$this->register_course_structure();
 		$this->register_student_progress();
+		Completion::register();
 	}
 
 	private function common_meta(): array {
