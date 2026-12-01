@@ -177,7 +177,7 @@ expect_error_response "$unknown_tool" "Unknown MCP tool"
 # 8. Discover all TutorLMS abilities.
 discover_json="$(mcp_request "$ADMIN_LOGIN" "$ADMIN_PASS" "$ADMIN_SESSION" '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"mcp-adapter-discover-abilities","arguments":{}}}')"
 discover_normalized="$(printf '%s' "$discover_json" | sed 's#\\/#/#g')"
-for ability in tutorlms/site-info tutorlms/list-courses tutorlms/get-course tutorlms/get-course-structure tutorlms/get-student-progress tutorlms/list-course-completions tutorlms/get-course-completion tutorlms/reopen-course-completion tutorlms/reset-course-progress; do
+for ability in tutorlms/site-info tutorlms/list-courses tutorlms/get-course tutorlms/get-course-structure tutorlms/get-student-progress tutorlms/list-course-completions tutorlms/get-course-completion tutorlms/reopen-course-completion tutorlms/reset-course-progress tutorlms/list-student-quiz-attempts tutorlms/get-student-quiz-summary tutorlms/get-quiz-attempt; do
   printf '%s' "$discover_normalized" | grep -q "$ability" || fail "MCP discovery is missing $ability."
 done
 
@@ -242,6 +242,17 @@ expect_error_response "$student_reopen" "Student completion reopening"
 # Exercise actual storage changes, including policy-hidden completions,
 # dry run, audit, preserved progress, and reset separation.
 bash tests/e2e/wp-cli.sh eval-file /workspace/tests/e2e/completions.php
+
+# Quiz attempt inspection: real native rows, pagination, retries and privacy.
+bash tests/e2e/wp-cli.sh eval-file /workspace/tests/e2e/quiz-attempts.php
+quiz_summary="$(call_ability "$ADMIN_LOGIN" "$ADMIN_PASS" "$ADMIN_SESSION" 32 tutorlms/get-student-quiz-summary "$progress_params")"
+printf '%s' "$quiz_summary" | grep -q 'MCP E2E Untouched Quiz' || fail "Quiz summary omitted untouched quiz."
+quiz_attempts="$(call_ability "$ADMIN_LOGIN" "$ADMIN_PASS" "$ADMIN_SESSION" 33 tutorlms/list-student-quiz-attempts "$progress_params")"
+printf '%s' "$quiz_attempts" | grep -q 'recorded_result' || fail "Quiz attempt response missing result."
+student_quiz="$(call_ability "$STUDENT_A_LOGIN" "$STUDENT_A_PASS" "$STUDENT_SESSION" 34 tutorlms/list-student-quiz-attempts "$cross_user_params")"
+expect_error_response "$student_quiz" "Cross-user quiz attempt inspection"
+student_summary="$(call_ability "$STUDENT_A_LOGIN" "$STUDENT_A_PASS" "$STUDENT_SESSION" 35 tutorlms/get-student-quiz-summary "$progress_params")"
+expect_error_response "$student_summary" "Non-admin quiz summary"
 
 # 17. Session DELETE invalidates the session.
 curl -4 --fail --silent --show-error   -X DELETE "$ENDPOINT"   --user "${STUDENT_A_LOGIN}:${STUDENT_A_PASS}"   -H "Mcp-Session-Id: $STUDENT_SESSION"   -H "MCP-Protocol-Version: $PROTOCOL_VERSION" >/dev/null

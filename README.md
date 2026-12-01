@@ -25,6 +25,14 @@ WordPress plugin that exposes Tutor LMS functionality through the WordPress Abil
 
 The completion abilities require `manage_options` and permission to edit the specific course. They do not depend on Content Drip. When installed, its `tlcd_course_completion_allowed` filter supplies the policy decision. Integrations can veto writes using `tutorlms_mcp_completion_change_allowed` (allowed, course_id, user_id, action, snapshot), and observe `tutorlms_mcp_course_completion_reopened` (course_id, user_id, archived_ids) for cache invalidation. CertPSU review is a separate administrator responsibility: the acknowledgment is not proof of revocation, nor does this plugin revoke external certificates or cancel issuance jobs. Review those before applying a change.
 
+### Individual quiz attempt inspection (administrator only)
+
+- `tutorlms/list-student-quiz-attempts`: required course_id and user_id, optional quiz_id, page and per_page (1–100). Returns native historical attempts, including retries, in-progress attempts, recorded results, marks, question counts and stored timestamps. Follow has_more to paginate.
+- `tutorlms/get-student-quiz-summary`: same course/user scope and pagination. Lists published current-curriculum quizzes even if untouched. Counts attempts and non-started attempts per distinct quiz, separates recorded pass/fail/review counts from Tutor's native aggregate quiz result and current passing grade. Native aggregate result follows Tutor's own quiz/user lookup and may differ from a historical attempt's result.
+- `tutorlms/get-quiz-attempt`: required course_id, user_id and attempt_id. Verifies that the stored row belongs to both supplied IDs.
+
+These read-only abilities use the same administrator/course-edit permissions as completion administration. Historical attempts for removed/moved/draft quizzes remain visible in the attempt list; the current-curriculum summary only lists published quizzes under published topics. Non-started count matches Tutor's progress counting predicate, not necessarily a passing score. Stored timestamps are returned without timezone conversion. No answer content, attempt IP, credential or contact details are returned. No grades, enrollment, completions or attempt rows are modified.
+
 All abilities are exposed to MCP only via `meta.mcp.public = true`.
 
 ## Installation

@@ -120,6 +120,9 @@ final class PluginTest extends TestCase {
 				'tutorlms/get-course-completion',
 				'tutorlms/reopen-course-completion',
 				'tutorlms/reset-course-progress',
+				'tutorlms/list-student-quiz-attempts',
+				'tutorlms/get-student-quiz-summary',
+				'tutorlms/get-quiz-attempt',
 			),
 			array_keys( $abilities )
 		);
