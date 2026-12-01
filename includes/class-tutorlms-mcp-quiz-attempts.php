@@ -227,7 +227,7 @@ final class Quiz_Attempts {
 		return array(
 			'course_id' => $course,
 			'user_id'   => $user,
-			'quiz_id'   => $quiz ?: null,
+			'quiz_id'   => $quiz > 0 ? $quiz : null,
 			'page'      => $page,
 			'per_page'  => $limit,
 			'has_more'  => count( $rows ) > $limit,
