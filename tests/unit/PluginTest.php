@@ -123,6 +123,7 @@ final class PluginTest extends TestCase {
 				'tutorlms/list-student-quiz-attempts',
 				'tutorlms/get-student-quiz-summary',
 				'tutorlms/get-quiz-attempt',
+				'tutorlms/get-quiz-audit',
 			),
 			array_keys( $abilities )
 		);
@@ -149,6 +150,8 @@ final class PluginTest extends TestCase {
 		$this->assertSame( 1, $abilities['tutorlms/get-course']['input_schema']['properties']['course_id']['minimum'] );
 		$this->assertSame( array( 'course_id' ), $abilities['tutorlms/get-course']['input_schema']['required'] );
 		$this->assertSame( 100, $abilities['tutorlms/list-courses']['input_schema']['properties']['per_page']['maximum'] );
+		$this->assertSame( array( 'course_id', 'quiz_id' ), $abilities['tutorlms/get-quiz-audit']['input_schema']['required'] );
+		$this->assertFalse( $abilities['tutorlms/get-quiz-audit']['input_schema']['additionalProperties'] );
 		$this->assertSame(
 			array( 'course_id', 'user_id' ),
 			$abilities['tutorlms/get-student-progress']['input_schema']['required']

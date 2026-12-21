@@ -88,6 +88,10 @@ final class Quiz_Audit {
 	 * Read only the scalar or PHP serialized numeric answer-ID list used by
 	 * Tutor's choice grader. Do not unserialize arbitrary learner input.
 	 * Return null for empty, malformed or unsupported encodings.
+	 *
+	 * @param string $value Stored answer encoding.
+	 * @param string $type Native question type.
+	 * @return array|null
 	 */
 	public static function choice_ids( string $value, string $type ): ?array {
 		if ( 'multiple_choice' !== $type ) {
@@ -111,7 +115,7 @@ final class Quiz_Audit {
 			$ids[] = (int) $id;
 			$body  = substr( $body, strlen( $entry[0] ) );
 		}
-		return $count === count( $ids ) && $count > 0 ? $ids : null;
+		return count( $ids ) === $count && $count > 0 ? $ids : null;
 	}
 
 	public static function audit( array $input ) {
