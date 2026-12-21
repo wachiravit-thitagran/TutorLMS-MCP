@@ -87,3 +87,78 @@ mcp_quiz_check( 5 === count( $after['attempts'] ), 'read abilities preserve all 
 wp_set_current_user( $user );
 mcp_quiz_check( is_wp_error( Quiz_Attempts::summary( $input ) ) && is_wp_error( Quiz_Attempts::list_attempts( $input ) ) && is_wp_error( Quiz_Attempts::get_attempt( $input + array( 'attempt_id' => $passed ) ) ), 'non-admin denied all three abilities' );
 wp_set_current_user( (int) $fixture['admin']['id'] );
+
+
+// Inspect current answer keys and compare stored choices without changing any attempts.
+$question_table = $wpdb->prefix . 'tutor_quiz_questions';
+$option_table = $wpdb->prefix . 'tutor_quiz_question_answers';
+$answer_table = $wpdb->prefix . 'tutor_quiz_attempt_answers';
+mcp_quiz_check( 1 === $wpdb->insert( $question_table, array(
+	'quiz_id' => $quiz,
+	'question_title' => 'MCP E2E Audit Choice Question',
+	'question_type' => 'multiple_choice',
+	'question_mark' => 2.5,
+	'question_order' => 1,
+	'question_settings' => serialize( array( 'has_multiple_correct_answer' => '0' ) ),
+) ), 'audit question seeded' );
+$question_id = (int) $wpdb->insert_id;
+$option_ids = array();
+foreach ( array( 1, 0 ) as $correct ) {
+	mcp_quiz_check( 1 === $wpdb->insert( $option_table, array(
+		'belongs_question_id' => $question_id,
+		'belongs_question_type' => 'multiple_choice',
+		'answer_title' => $correct ? 'Correct fixture option' : 'Incorrect fixture option',
+		'is_correct' => $correct,
+		'answer_order' => count( $option_ids ) + 1,
+	) ), 'audit answer option seeded' );
+	$option_ids[] = (int) $wpdb->insert_id;
+}
+mcp_quiz_check( 1 === $wpdb->insert( $question_table, array(
+	'quiz_id' => $quiz,
+	'question_title' => 'MCP E2E Missing Key Question',
+	'question_type' => 'single_choice',
+	'question_mark' => 1,
+	'question_order' => 2,
+) ), 'unconfigured question seeded' );
+foreach ( array(
+	array( $failed, $option_ids[0], 0 ),
+	array( $passed, $option_ids[1], 1 ),
+	array( $started, $option_ids[0], 1 ),
+	array( $cross_course, $option_ids[0], 1 ),
+) as $seed ) {
+	mcp_quiz_check( 1 === $wpdb->insert( $answer_table, array(
+		'user_id' => $user,
+		'quiz_id' => $quiz,
+		'question_id' => $question_id,
+		'quiz_attempt_id' => $seed[0],
+		'given_answer' => serialize( array( (string) $seed[1] ) ),
+		'question_mark' => 2.5,
+		'achieved_mark' => $seed[2] ? 2.5 : 0,
+		'is_correct' => $seed[2],
+	) ), 'native audit attempt answer seeded' );
+}
+$audit_input = array( 'course_id' => $course, 'quiz_id' => $quiz );
+$audit = \TutorLMS_MCP\Quiz_Audit::audit( $audit_input );
+mcp_quiz_check( ! is_wp_error( $audit ), 'audit reads real native tables' );
+mcp_quiz_check( 2 === $audit['question_count'] && 3.5 === $audit['current_bank_marks'], 'current bank total separate from stored attempt total' );
+mcp_quiz_check( 5 === $audit['attempt_summary']['attempts'] && 4 === $audit['attempt_summary']['submitted'], 'audit totals include retries, exclude cross-course attempts, and distinguish started' );
+$item = $audit['questions'][0];
+mcp_quiz_check( array( $option_ids[0] ) === $item['correct_choice_ids'] && empty( $item['configuration_flags'] ), 'audit exposes stored choice key' );
+mcp_quiz_check( 2 === $item['stored_statistics']['answer_rows'] && 1 === $item['stored_statistics']['recorded_correct'], 'started and cross-course rows excluded' );
+$comparison = $item['current_key_comparison'];
+mcp_quiz_check( 2 === $comparison['comparable_rows'] && 1 === $comparison['current_key_correct_recorded_wrong'] && 1 === $comparison['current_key_wrong_recorded_correct'], 'audit detects mismatches without changing grades' );
+mcp_quiz_check( in_array( 'no_correct_choice', $audit['questions'][1]['configuration_flags'], true ), 'missing key flagged' );
+$audit_page = \TutorLMS_MCP\Quiz_Audit::audit( $audit_input + array( 'per_page' => 1 ) );
+mcp_quiz_check( $audit_page['has_more'] && 1 === count( $audit_page['questions'] ), 'audit pagination retains bank totals' );
+mcp_quiz_check( 2 === $audit['attempt_mark_consistency']['earned_total_differs_from_answer_rows'], 'stored header mismatch flagged' );
+mcp_quiz_check( false === strpos( wp_json_encode( $audit ), 'given_answer' ) && false === strpos( wp_json_encode( $audit ), 'private-fixture' ), 'audit does not expose raw learner answers or private data' );
+mcp_quiz_check( is_wp_error( \TutorLMS_MCP\Quiz_Audit::audit( array( 'course_id' => $other_course, 'quiz_id' => $quiz ) ) ), 'quiz audit rejects cross-course access' );
+wp_set_current_user( $user );
+mcp_quiz_check( is_wp_error( \TutorLMS_MCP\Quiz_Audit::audit( $audit_input ) ), 'quiz audit denies learners' );
+wp_set_current_user( (int) $fixture['admin']['id'] );
+$after_audit = Quiz_Attempts::get_attempt( $input + array( 'attempt_id' => $passed ) );
+mcp_quiz_check( 9.0 === $after_audit['earned_marks'], 'audit leaves original stored score unchanged' );
+
+// Expose only the fixture quiz identifier to the existing MCP protocol test.
+$fixture['audit_quiz_id'] = $quiz;
+file_put_contents( WP_CONTENT_DIR . '/mcp-e2e-fixture.json', wp_json_encode( $fixture ) );

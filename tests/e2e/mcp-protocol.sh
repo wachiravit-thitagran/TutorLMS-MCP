@@ -177,7 +177,7 @@ expect_error_response "$unknown_tool" "Unknown MCP tool"
 # 8. Discover all TutorLMS abilities.
 discover_json="$(mcp_request "$ADMIN_LOGIN" "$ADMIN_PASS" "$ADMIN_SESSION" '{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"mcp-adapter-discover-abilities","arguments":{}}}')"
 discover_normalized="$(printf '%s' "$discover_json" | sed 's#\\/#/#g')"
-for ability in tutorlms/site-info tutorlms/list-courses tutorlms/get-course tutorlms/get-course-structure tutorlms/get-student-progress tutorlms/list-course-completions tutorlms/get-course-completion tutorlms/reopen-course-completion tutorlms/reset-course-progress tutorlms/list-student-quiz-attempts tutorlms/get-student-quiz-summary tutorlms/get-quiz-attempt; do
+for ability in tutorlms/site-info tutorlms/list-courses tutorlms/get-course tutorlms/get-course-structure tutorlms/get-student-progress tutorlms/list-course-completions tutorlms/get-course-completion tutorlms/reopen-course-completion tutorlms/reset-course-progress tutorlms/list-student-quiz-attempts tutorlms/get-student-quiz-summary tutorlms/get-quiz-attempt tutorlms/get-quiz-audit; do
   printf '%s' "$discover_normalized" | grep -q "$ability" || fail "MCP discovery is missing $ability."
 done
 
@@ -253,6 +253,16 @@ student_quiz="$(call_ability "$STUDENT_A_LOGIN" "$STUDENT_A_PASS" "$STUDENT_SESS
 expect_error_response "$student_quiz" "Cross-user quiz attempt inspection"
 student_summary="$(call_ability "$STUDENT_A_LOGIN" "$STUDENT_A_PASS" "$STUDENT_SESSION" 35 tutorlms/get-student-quiz-summary "$progress_params")"
 expect_error_response "$student_summary" "Non-admin quiz summary"
+
+# Quiz audit is available through MCP only to authorized administrators.
+audit_fixture="$(curl -4 --fail --silent --show-error "${BASE_URL}/wp-content/${FIXTURE_PATH}")"
+AUDIT_QUIZ_ID="$(read_json "$audit_fixture" '.audit_quiz_id')"
+audit_params="$(jq -cn --argjson course_id "$COURSE_ID" --argjson quiz_id "$AUDIT_QUIZ_ID" '{course_id:$course_id,quiz_id:$quiz_id}')"
+audit_json="$(call_ability "$ADMIN_LOGIN" "$ADMIN_PASS" "$ADMIN_SESSION" 36 tutorlms/get-quiz-audit "$audit_params")"
+printf '%s' "$audit_json" | grep -q 'MCP E2E Audit Choice Question' || fail "Quiz audit did not return the fixture definition."
+printf '%s' "$audit_json" | grep -q 'current_key_correct_recorded_wrong' || fail "Quiz audit omitted comparison statistics."
+student_audit="$(call_ability "$STUDENT_A_LOGIN" "$STUDENT_A_PASS" "$STUDENT_SESSION" 37 tutorlms/get-quiz-audit "$audit_params")"
+expect_error_response "$student_audit" "Non-admin quiz answer-key audit"
 
 # 17. Session DELETE invalidates the session.
 curl -4 --fail --silent --show-error   -X DELETE "$ENDPOINT"   --user "${STUDENT_A_LOGIN}:${STUDENT_A_PASS}"   -H "Mcp-Session-Id: $STUDENT_SESSION"   -H "MCP-Protocol-Version: $PROTOCOL_VERSION" >/dev/null

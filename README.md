@@ -35,6 +35,12 @@ These read-only abilities use the same administrator/course-edit permissions as 
 
 All abilities are exposed to MCP only via `meta.mcp.public = true`.
 
+### Quiz answer-key and grading audit (administrator only)
+
+`tutorlms/get-quiz-audit` requires `course_id` and `quiz_id`, with optional `page` and `per_page` (1–50). The quiz must belong to the specified course; the caller must have manage_options and edit permission for both the course and quiz.
+
+Returns the current question bank, question marks, stored options and correctness flags, selected quiz settings, anonymized stored attempt and per-question statistics, and aggregate comparisons of choice submissions against the current answer IDs. The latter supports true/false, single-choice, and multiple-choice numeric ID encodings; unknown encodings and other types are not regraded. Counts include retries, exclude in-progress attempts from item statistics, and distinguish pending review and timeouts. Header mark mismatches are diagnostic indicators, not automatic proof of a grading error: rows may be incomplete, manually reviewed or custom-graded. Historical answer keys are not reconstructed. No individual responses, user identifiers, contact details or IP addresses are returned. No quiz, grade, enrollment, completion or certificate records are modified.
+
 ## Installation
 
 1. Install and activate Tutor LMS.

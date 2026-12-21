@@ -8,6 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once __DIR__ . '/class-tutorlms-mcp-completion.php';
 require_once __DIR__ . '/class-tutorlms-mcp-quiz-attempts.php';
+require_once __DIR__ . '/class-tutorlms-mcp-quiz-audit.php';
 
 final class Plugin {
 
@@ -72,6 +73,7 @@ final class Plugin {
 		$this->register_student_progress();
 		Completion::register();
 		Quiz_Attempts::register();
+		Quiz_Audit::register();
 	}
 
 	private function common_meta(): array {
